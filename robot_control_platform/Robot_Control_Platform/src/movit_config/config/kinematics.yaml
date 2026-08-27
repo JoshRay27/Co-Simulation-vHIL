@@ -1,0 +1,12 @@
+arm:
+  kinematics_solver: pick_ik/PickIkPlugin
+  kinematics_solver_timeout: 0.1        # Give the solver slightly more time to compute
+  kinematics_solver_attempts: 3
+  mode: global                          # Uses evolutionary algorithm to avoid getting stuck in bad local minima
+  position_scale: 1.0
+  rotation_scale: 0.0                   # Keeps 0.0 since you are using a 5-DOF configuration
+  cost_threshold: 0.05                  # Less strict cost requirement (allows close-enough solutions)
+  position_threshold: 0.01              # Target precision in meters (1 cm)
+  approximate_solution_position_threshold: 0.2  # Allows fallback/approximate solutions up to 20 cm away from unreachable goals
+  minimal_displacement_weight: 0.0
+  position_only: true

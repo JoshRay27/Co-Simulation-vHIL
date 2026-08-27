@@ -1,0 +1,91 @@
+# Initialize the emulation environment
+using sysbus
+mach create "board1"
+
+# Load your CUSTOM board layout (which includes usart6 and pwmLed)
+machine LoadPlatformDescription @/home/josh/Documents/USRI_2026/my_board.repl
+
+# =====================================================================
+# SENSOR SIMULATION: Feeding Analog Voltages to ADC1
+# Voltages are float values typically between 0.0V and 3.3V
+# =====================================================================
+
+# Feed a fixed voltage to Channel 0 (e.g., 1.5 Volts)
+sysbus.adc1 FeedSample 1.5 0
+
+# Feed a fixed voltage to Channel 1 (e.g., 2.8 Volts)
+sysbus.adc1 FeedSample 2.8 1
+
+# =====================================================================
+# LOG LEVEL ADJUSTMENTS & TERMINALs
+# =====================================================================
+#logLevel 3 sysbus.usart6
+#logLevel 3 sysbus.dma2
+#logLevel 3 sysbus.adc1
+#logLevel 3 sysbus.dma1
+#logLevel 3 sysbus.can1
+sysbus.dma1 WriteDoubleWord 0x88 0x00000410
+# =====================================================================
+# UART & USART
+# =====================================================================
+
+emulation CreateServerSocketTerminal 5555 "term_b1" false
+connector Connect sysbus.usart6 term_b1
+
+emulation CreateServerSocketTerminal 5554 "term1_b1" false
+connector Connect sysbus.uart5 term1_b1
+
+# Expose usart4 as a TCP network server on port 4444
+emulation CreateServerSocketTerminal 4444 "uart4_connection_b1"
+connector Connect sysbus.uart4 uart4_connection_b1
+
+# Expose uart2 as a TCP network server on port 2222
+emulation CreateServerSocketTerminal 2222 "uart2_encoder_input_b1" false
+connector Connect sysbus.usart2 uart2_encoder_input_b1
+
+# =====================================================================
+# PIPELINE 1: USER INTERFACE INPUT (SocketCAN via vcan0)
+# =====================================================================
+# emulation CreateCANHub "can_hub"
+# connector Connect sysbus.can1 can_hub
+
+# machine CreateSocketCANBridge "socketcan" "vcan0"
+
+# =====================================================================
+# MACROS & WATCHPOINTS
+# =====================================================================
+macro reset
+"""
+    sysbus LoadELF @/home/josh/Documents/STM32/20250101_F407_Board_J1/build/20211112_F407_Board_J1.elf
+    cpu VectorTableOffset 0x08000000
+    cpu PerformanceInMips 168
+    sysbus WriteDoubleWord 0x40004414 0x41
+"""
+
+# =====================================================================
+# FIRMWARE BOOT INITIALIZATION
+# =====================================================================
+# Run the reset macro to load the binary and watchpoint
+runMacro $reset 
+
+
+
+# =====================================================================
+# PIPELINE: LIVE PWM OUTPUT STREAM (Port 5556 via Native Import)
+# =====================================================================
+# 1. Force the Python runtime to add your project directory to its system path
+python "import sys; sys.path.append('/home/josh/Documents/USRI_2026/renode_helpers')"
+
+# 2. Import the script as a module (this automatically runs all the code inside it)
+python "import pwm_streamer_client"
+
+# 3. Launch the function now that it is safely resident in the runtime environment
+python "pwm_streamer_client.start_pwm_streamer(self.Machine, 1)"
+
+# 4. Launch GDB server on port 3333
+machine StartGdbServer 3333
+
+# --- Start Emulation ---
+start
+
+# connector Connect socketcan can_hub

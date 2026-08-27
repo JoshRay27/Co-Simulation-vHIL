@@ -1,0 +1,70 @@
+using "platforms/cpus/stm32f4.repl"
+
+// Define USART6 and link its DMA Request line directly to the dma2 block
+usart6: UART.STM32_UART @ sysbus <0x40011400, +0x400>
+    IRQ -> nvic@71
+    DMARequest -> dma2@7
+    
+uart4:
+    IRQ -> nvic@52
+    DMARequest -> dma1@2
+
+usart2:
+    -> nvic@38 
+    DMARequest -> dma1@5
+
+nvic:
+    systickFrequency: 168000000
+// =========================================================================
+// ANALOG-TO-DIGITAL CONVERTER (ADC1)
+// =========================================================================
+adc1:
+    IRQ -> nvic@18
+    // Route ADC1 conversion completions to DMA2 Channel 0 (Stream 0/4)
+    DMARequest -> dma2@0
+
+// -------------------------------------------------------------------------
+// TIMERS
+//-------------------------------------------------------------------------
+timer1:
+    // General global interrupt pin (handles Break, Trigger, and Capture/Compare)
+    IRQ -> nvic@25
+    // Outputs for MRC2 current drivers
+    0 -> gpioPortA@8 // TIM1_CH1 -> PWM1 (PA8)
+    1 -> gpioPortA@9 // TIM1_CH2 -> MRC2 PWM2 (PA9)
+timer2:
+    IRQ -> nvic@28
+    1 -> gpioPortB@3 // TIM_CH2 -> Hall 2 Input (PB3)
+timer3:
+    IRQ -> nvic@29
+    0 -> gpioPortD@4 // TIM3_CH1  -> Hall 3 Input (PD4)
+timer4:
+    IRQ -> nvic@30
+    0 -> gpioPortD@12   // TIM4_CH1 -> Hall 1 Input (PD12)
+    1 -> gpioPortD@13  // TIM4_CH2 -> Motor Encoder Input (PD13)
+    
+timer8:
+    IRQ -> nvic@44
+    1 -> gpioPortC@7   // TIM8_CH2 -> Hall 4 Input (PC7)
+timer10:
+    IRQ -> nvic@25
+    frequency: 168000000
+     // Used internally for Robot Run Time Measure
+timer12: 
+    IRQ -> nvic@85
+    0 -> gpioPortB@14  // integer 0 (for TIM12 Channel 1)
+timer13:
+    IRQ -> nvic@44
+    0 -> gpioPortA@6
+// Extend TIM14 to capture MRC1 PWM2
+timer14:
+    IRQ -> nvic@45     // Shared vector (TIM8_TRG_COM_TIM14_IRQn)
+    0 -> gpioPortA@7   // TIM14_CH1 -> MRC1 PWM2 (PA7)
+// ---------------------------------------------------------------------
+// INBOUND: Encoder & Hall Sensor Inputs (TIM4 Channels 1 & 2)
+// ---------------------------------------------------------------------
+// FIX: Using the strict numeric index format that the parser demands
+
+adc1: Analog.STM32_ADC @ sysbus <0x40012000, +0x400>
+    IRQ -> nvic@18
+    

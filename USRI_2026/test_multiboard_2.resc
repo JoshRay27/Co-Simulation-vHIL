@@ -1,0 +1,43 @@
+# 1. Create the shared CAN Hub
+# Disable loopback and host-network byte-order conversion
+# Args: Name, Loopback(False), UseNetworkByteOrder(False)
+
+emulation CreateCANHub "canHub" False False
+
+# 2. Load Boards from their own script
+include @robot_arm.resc
+include @board2.resc
+include @board3.resc
+include @board4.resc
+include @board5.resc
+
+# 1. Clear everything to start clean
+# mach clear
+
+# 2. Connect Board 1
+mach set "board1"
+connector Connect sysbus.can1 canHub
+
+sleep 6
+
+# 3. Connect Board 2
+mach set "board2"
+connector Connect sysbus.can1 canHub
+
+sleep 6
+
+mach set "board3"
+connector Connect sysbus.can1 canHub
+
+sleep 6
+
+mach set "board4"
+connector Connect sysbus.can1 canHub
+
+sleep 6
+
+mach set "board5"
+connector Connect sysbus.can1 canHub
+
+# 4. Return to monitor
+# mach clear

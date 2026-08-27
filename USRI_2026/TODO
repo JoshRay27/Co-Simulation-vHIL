@@ -1,0 +1,96 @@
+If adding the `break` slowed down or introduced spacing into your telemetry but *still* didn't get `RR 1` to register, we are looking at a classic **asynchronous buffer race condition** inside your script's string parser.
+
+Look very closely at your telemetry stream logs when you send the command:
+
+```text
+[COM4 -> BROKER] Received: 'RR 1'
+[UART4 FORWARD] Sent RR with param 1 to UART4.
+[COM4 -> BROKER] Received: 'RR'
+[UART4 FORWARD] Sent RR with param 0 to UART4.
+[COM4 -> BROKER] Received: 'RRRRRR'
+
+```
+
+Notice that weird `[COM4 -> BROKER] Received: 'RRRRRR'` line at the bottom? That is the smoking gun. Your command broker is receiving garbled, repeated character fragments because it is sharing or colliding with the same data buffer parsing loop.
+
+---
+
+### The Underlying Bug: Why `break` Caused Intermittency
+
+When you added the `break` statement inside the `while "\n" in data_buffer:` loop, you solved the CPU starvation issue, but you accidentally introduced an **unprocessed data leak**.
+
+If Isaac Sim sends a single TCP block containing:
+`"JOINT1_POS:1.23\nPHYSICS_DT:0.01\nJOINT1_POS:1.24\nPHYSICS_DT:0.01\n"`
+
+1. The script splits the first `JOINT1_POS` $\rightarrow$ saves to memory.
+2. The script splits the first `PHYSICS_DT` $\rightarrow$ builds frame, sends to Renode, and hits **`break`**.
+3. **The bug:** The string loop exits *immediately*. The remaining string data (`"JOINT1_POS:1.24\nPHYSICS_DT:0.01\n"`) is trapped inside `data_buffer`.
+4. On the next iteration, `state['client'].recv(1024)` blocks, waiting for *new* data. When new data arrives, it is appended directly to the leftovers, creating a massive back-pressure queue. This explains why your telemetry suddenly look slow, lagging, or intermittent!
+
+---
+
+### The Proper Solution: Decouple Using `collections.deque`
+
+Instead of breaking out of the loop and stranding string segments inside the tcp buffer, we should let the buffer parse completely into a clean queue, but use a thread-safe sliding index to drop stale data and ensure we only transmit **the most recent valid frame** per read cycle.
+
+Update your main while loop block to follow this pattern:
+
+```python
+from collections import deque
+
+# Initialize a queue outside your while loop to store incoming clean lines
+lines_queue = deque(maxlen=50) 
+
+while True:
+    if state.get('client') is None:
+        time.sleep(0.1)
+        continue
+
+    try:
+        data = state['client'].recv(1024)
+        if not data:
+            state['client'] = None
+            continue
+        data_buffer += data.decode('utf-8', errors='ignore')
+    except socket.error:
+        time.sleep(0.002)
+        continue
+
+    # 1. Drain the buffer fully into the line queue so nothing gets lost or stranded
+    while "\n" in data_buffer:
+        line, data_buffer = data_buffer.split("\n", 1)
+        lines_queue.append(line.strip())
+
+    # 2. Process all accumulated lines up to this point
+    should_transmit = False
+    while lines_queue:
+        line = lines_queue.popleft()
+        
+        if line.startswith("JOINT1_POS:"):
+            try:
+                cached_joint_pos = float(line.split(":")[1])
+            except (IndexError, ValueError):
+                pass
+        
+        elif line.startswith("PHYSICS_DT"):
+            # Mark that a physics step happened, but don't transmit inside the loop!
+            if cached_joint_pos is not None:
+                should_transmit = True
+
+    # 3. Transmit exactly ONCE per network read event using the absolute freshest position
+    if should_transmit:
+        current_deg = (cached_joint_pos * 180) / 3.141592653589793
+        
+        # ... [Your exact functional encoder b0-b5 packing logic goes here] ...
+
+        final_frame = [b0, b1, b2, b3, b4, b5]
+        u2_sock.sendall(bytes(final_frame))
+        
+        # Natural slight pause to let Renode's UART interface process 'RR 1' commands
+        time.sleep(0.001) 
+
+```
+
+### Why this fixes both latency and command drops
+
+By draining the entire string buffer into a queue step every single iteration, your data synchronization remains instantaneous without lagging or producing corrupted inputs like `RRRRRR`. Then, by gating `u2_sock.sendall` to execute exactly once at the tail end of the collection process, you maintain real-time telemetry throughput while giving Renode's RX registers a clean window to parse your `RR 1` configuration adjustments safely.

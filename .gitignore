@@ -1,0 +1,85 @@
+# ==========================================
+# ROS 2, MoveIt 2 & RViz (Colcon Build Artifacts)
+# ==========================================
+build/
+install/
+log/
+*.bag
+*.mcap
+*.db3
+*.db3-journal
+
+# ==========================================
+# Isaac Sim 5.1 & Omniverse (Cache, USD & Log Outputs)
+# ==========================================
+_isaac_sim*
+_repo/
+_build/
+.thumbs/
+*.dmp
+*.usd
+*.usda
+*.usdc
+*.usdz
+outputs/
+runs/
+recordings/
+docker/artifacts/
+
+# ==========================================
+# Renode (Emulation & Robot Test Outputs)
+# ==========================================
+.renode_libs_fetched/
+*.vcd
+output.xml
+report.html
+log.html
+.gdb_history
+perf.data
+perf.script
+
+# ==========================================
+# Python & Environment Artifacts
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# ==========================================
+# Linux Terminal Editors & OS Artifacts
+# ==========================================
+# Vim swap & undo files
+*.swp
+*.swo
+.*.sw?
+.netrwhist
+tags
+
+# Nano / Emacs backup files
+*~
+.#*
+\#*\#
+
+# System & secrets
+.env
+.env.*
+.DS_Store
+Thumbs.db
+EOF
+
+# Large CAD, Mesh, and Archive Files
+*.stl
+*.STL
+*.zip
+*.ZIP
+*.SLDASM
+*.sldasm
+*.SLDPRT
+*.sldprt

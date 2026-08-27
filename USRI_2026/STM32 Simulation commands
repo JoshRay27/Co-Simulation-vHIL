@@ -1,0 +1,125 @@
+Loading the CAN_BUS Translation Layer
+	sudo modprobe vcan
+	sudo ip link add dev vcan0 type vcan 2>/dev/null || true
+	sudo ip link set up vcan0
+
+Then to spy on the data:
+candump vcan0
+
+
+port_listener.py
+josh@josh-desktop:~/Documents/USRI_2026$ python3 port_listener.py
+Connecting to local QEMU instances...
+ -> Connected to B5 on local port 5555
+
+[READY] Central Router active. Laptop should connect to port 4001...
+
+
+cd Documnets/USRI_2026
+renode -P 5000 
+
+new Terminal
+telnet 127.0.0.1 5000
+
+one monitor appears run the launch script
+i $CWD/robot_arm.resc
+
+------------------------------------
+ISAAC SIM
+------------------------------------
+udp_robot_controller.py tied directly to robot in isaac sim. initializes on start up may need to reset sim (stop/play) to initiate network connection if renode changes made during runtime
+
+To run co simulation isaac sim where control over time stepping exists
+./python.sh Documents/MRC_Robot/run_co_simulation.py
+
+------------------------------------
+GDB Debugging
+------------------------------------]
+(stm32-conroller) machine StartGdbServer 3333
+
+Seperate Terminal
+Board 1 Monitoring
+arm-none-eabi-gdb /home/josh/Documents/STM32/20250101_F407_Board_J1/build/20211112_F407_Board_J1.elf
+target remote :3333
+
+Board 2 Monitoring
+arm-none-eabi-gdb /home/josh/Documents/STM32/20250101_F407_Board_J2/build/20220715_F407_Board_J2.elf
+target remote :3334
+
+Board 3 Monitoring
+arm-none-eabi-gdb /home/josh/Documents/STM32/20250101_F407_Board_J3/build/20221013_F407_Board_J3.elf
+target remote 3335
+
+
+Board 5
+arm-none-eabi-gdb  /home/josh/Documents/STM32/20250101_F407_Board_J5/build/20230126_F407_Board_J5.elf
+target remote :3337
+
+To veiw from beginning start after launching GDB
+start
+
+------------------------------------
+PORTS
+------------------------------------
+BOARD J1
+4001 - TCP laptop COM4 -> port_listener.py
+4444 - port_listener.py -> uart4
+1000 - Renode monitor - Board 1
+2222 - uart2 - encoder
+5554 - uart5 - telemetry
+5555 - usart6
+5556 - TCP pwm_streamer.py -> udp_robot_controller
+
+BOARD J2
+2000 - Renode Monitor - Board 2
+2001 - uart2
+2002 - uart5 - telemetry?
+2003 - uart6
+2005 - uart4
+
+Board J3
+3000 - Renode Monitor - Board 2
+3002 - uart2
+3005 - uart5 - telemetry?
+3006 - uart6
+3004 - uart4
+
+Board J4
+4000 - Renode Monitor - Board 2
+4002 - uart2
+4005 - uart5 - telemetry?
+4006 - uart6
+4004 - uart4
+
+Board J5
+5000 - Renode Monitor - Board 2
+5002 - uart2
+5005 - uart5 - telemetry?
+5006 - uart6
+5004 - uart4
+
+
+
+    Td 3: This hits the str_CommandFromPC[1] == 100 (d) parser branch, instantly setting ui32_TestDur_ms = 3000.
+
+    1T 220: This targets Joint 1 specifically and stages your destination raw encoder metrics into memory before calculations take place.
+
+    RM 11: Triggers Joint 1 trajectory calculations using your now non-zero ui32_TestDur_ms parameter.
+
+    1O 1: Directly toggles the Flag_MotorOn variable to 1 through the designated Joint 1 subsystem branch, opening up the physical torque clamping.
+
+    RR 1: Engages the core iteration loop timers to drive output pulses to the MRC configurations.
+
+
+
+Compiling Board 1
+josh@josh-desktop:~/Documents/STM32/20250101_F407_Board_J1$ ./build.sh qemu // arg qemu targets qemu emulation see NOTE#1 below 
+
+****** NOTE # 1 ******
+	compiling changes to Board 1 Main.c for QEMU_Simulation
+	CFLAGS="-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -O0 -g3 -Wall -DSTM32F407xx -DUSE_HAL_DRIVER -DQEMU_SIMULATION"
+	****** Remove -DQUE_SIMULATION flag when compling for real world use. QEMU required bypassing Hall effect sensor calibration. SEE BELOW ******
+		
+	compiling for microcontrollers 
+	CFLAGS="-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -O0 -g3 -Wall -DSTM32F407xx -DUSE_HAL_DRIVER"
+***** NOTE # 1 END ******
